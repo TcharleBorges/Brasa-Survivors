@@ -2,6 +2,9 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>Brasa Survivor</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <style>
@@ -274,6 +277,8 @@ body:has(#start.on,#meta.on,#cust.on) #hud{visibility:hidden}
 .cd table.cmp td.txt{text-align:left;white-space:normal;min-width:150px;font-size:11px}
 .cd .back{align-self:flex-start}
 .cd .it .dt{display:none;margin-top:8px}.cd .it.open .dt{display:block}.cd .it .dt p{margin:6px 0}.cd .mini button.act{border-color:#ffd84a}
+#verTag{display:none;position:fixed;right:8px;bottom:calc(env(safe-area-inset-bottom,0px) + 2px);z-index:9999;font:600 10px/1 "Trebuchet MS","Verdana",sans-serif;color:var(--ink);opacity:.45;pointer-events:none;letter-spacing:.5px}
+body:has(#start.on) #verTag{display:block}
 </style>
 </head>
 <body>
@@ -281,6 +286,7 @@ body:has(#start.on,#meta.on,#cust.on) #hud{visibility:hidden}
 <div id="gemHud"></div><div id="hud"><div class="bar" id="hp"><i></i><b id="hpT"></b></div><div id="time">0:00</div><div class="bar" id="xp"><i></i><b id="xpT"></b></div><div id="lv">Nv 1</div></div>
 <button id="quit">Encerrar e coletar moedas</button><button id="mute">♪</button><button id="pauseBtn" aria-label="Pausar">❚❚</button><div id="banner"></div><div id="bossbar"><i></i></div><div id="itemBox"></div><div id="buffBox"></div><div id="riftT"></div><div id="goldT"></div><button id="ult"><b id="ultN"></b><small id="ultC"></small></button>
 <div class="ov" id="itemOv"><h1>Chefe derrotado!</h1><div class="cards" id="itemCards"></div></div>
+<div id="verTag"></div>
 <div class="ov on" id="start"><div id="top"><h1 id="logo"><svg viewBox="0 0 600 250" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Brasa Survivor">
 <defs>
 <linearGradient id="lgM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset=".5" stop-color="#ffb347"/><stop offset="1" stop-color="#ff5a1a"/></linearGradient>
@@ -353,6 +359,13 @@ body:has(#start.on,#meta.on,#cust.on) #hud{visibility:hidden}
 <div class="ov" id="pauseOv"><h1>Jogo Pausado</h1><div id="pStats"></div><div id="pPow"></div><div class="cards"><button id="resume"><b>Continuar</b></button><button id="pEnd"><b>Encerrar e coletar moedas</b></button></div></div>
 <div class="ov" id="over"><h1>Você caiu…</h1><div id="stats"></div><div class="cards"><button id="again"><b>Tentar de novo</b></button><button id="toMenu"><b>Menu</b></button></div></div>
 <script>
+const GAME_VERSION = "2.0.1";
+(function(){
+ try{const t=document.getElementById('verTag');if(t)t.textContent='v'+GAME_VERSION}catch(e){}
+ // limpeza de Service Workers e Cache API antigos (não toca no localStorage)
+ try{if('serviceWorker' in navigator&&navigator.serviceWorker.getRegistrations)navigator.serviceWorker.getRegistrations().then(r=>r.forEach(g=>g.unregister())).catch(()=>{})}catch(e){}
+ try{if(window.caches&&caches.keys)caches.keys().then(k=>k.forEach(n=>caches.delete(n))).catch(()=>{})}catch(e){}
+})();
 (() => {'use strict';
 const cv=document.getElementById('c'),ctx=cv.getContext('2d');
 // ===== Renderer.Glow: emula shadowBlur com halos baratos (sem blur gaussiano por frame) =====
@@ -916,13 +929,21 @@ function drawDead(){for(const q of DEAD){const p=1-q.t/q.max,bs=q.bs||0,col=q.gd
 function atkGlow(e){const r=e.r*1.15,d=P.x>e.x?1:-1,p=1-Math.max(0,e.atkT)/.35,q=Math.max(0,Math.min(1,p)),col=(TYP[e.ty]||[])[1]||'#ffd84a',R=r*(.3+.45*p),gx=e.x+d*r*1.45,gy=e.y;ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=Math.min(1,.55+.4*p);ctx.drawImage(glowS(col),gx-R,gy-R,R*2,R*2);
  ctx.strokeStyle=col;ctx.lineWidth=1.6;ctx.globalAlpha=.3+.5*q;ctx.beginPath();ctx.arc(e.x,e.y,r*(2.1-1.0*q),0,6.283);ctx.stroke();ctx.restore()}
 // ===== SaveSystem =====
-const SaveSystem={VERSION:1,
+const SaveSystem={VERSION:GAME_VERSION,
  encode(o){const b=new TextEncoder().encode(JSON.stringify(o));let s='';for(let i=0;i<b.length;i+=0x8000)s+=String.fromCharCode.apply(null,b.subarray(i,i+0x8000));return btoa(s)},
  decode(code){const bin=atob(String(code).trim()),b=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)b[i]=bin.charCodeAt(i);return JSON.parse(new TextDecoder().decode(b))}};
 const SK='brasa-survivor-save';
 const DEF={version:SaveSystem.VERSION,coins:0,best:0,sel:'brasa',owned:{brasa:1},up:{hp:0,pow:0,spd:0,mag:0,xp:0,def:0,regen:0,cd:0,luck:0,crit:0,reroll:0,evd:0}};
-function loadSave(){try{const s=JSON.parse(localStorage.getItem(SK));if(s)return{...DEF,...s,version:SaveSystem.VERSION,up:{...DEF.up,...s.up},owned:{...DEF.owned,...s.owned}}}catch(e){}return JSON.parse(JSON.stringify(DEF))}
-function persist(){try{localStorage.setItem(SK,JSON.stringify(SAVE))}catch(e){}}
+function verCmp(a,b){const x=String(a||'0').split('.').map(n=>parseInt(n,10)||0),y=String(b||'0').split('.').map(n=>parseInt(n,10)||0);for(let i=0;i<3;i++){const d=(x[i]||0)-(y[i]||0);if(d)return d}return 0}
+function loadSave(){let raw=null;try{raw=localStorage.getItem(SK)}catch(e){return JSON.parse(JSON.stringify(DEF))}
+ if(raw==null)return JSON.parse(JSON.stringify(DEF));
+ let s;try{s=JSON.parse(raw);if(!s||typeof s!=='object'||Array.isArray(s))throw 0}catch(e){try{localStorage.removeItem(SK)}catch(_){}return JSON.parse(JSON.stringify(DEF))}
+ const old=!s.version||verCmp(s.version,GAME_VERSION)<0;
+ const n=(v,d)=>typeof v==='number'&&isFinite(v)?v:d,o=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
+ const r={...DEF,...s,version:GAME_VERSION,coins:n(s.coins,DEF.coins),best:n(s.best,DEF.best),sel:typeof s.sel==='string'?s.sel:DEF.sel,up:{...DEF.up,...o(s.up)},owned:{...DEF.owned,...o(s.owned)}};
+ if(old){try{localStorage.setItem(SK,JSON.stringify(r))}catch(e){}}
+ return r}
+function persist(){try{SAVE.version=GAME_VERSION;localStorage.setItem(SK,JSON.stringify(SAVE))}catch(e){}}
 let SAVE=loadSave(),runKills=0,runBoss=0,lastCoins=0,metaTab='up';
 const UPM={reroll:{n:'Rerrolagem',d:'+1 reroll das cartas de nível por partida',c:650,max:3},def:{n:'Defesa',d:'-4% de dano recebido',c:78},regen:{n:'Síntese',d:'+0,3 de vida por segundo',c:78},cd:{n:'Reflexos',d:'-3% de recarga dos golpes',c:91},luck:{n:'Fortuna',d:'+8% de moedas ganhas',c:65},crit:{n:'Golpe crítico',d:'+3% de chance de crítico (dano x2)',c:104},hp:{n:'Vitalidade',d:'+15 de vida máxima',c:52},pow:{n:'Garras afiadas',d:'+6% de dano',c:78},spd:{n:'Patinhas ágeis',d:'+4% de velocidade',c:65},mag:{n:'Ímã',d:'+12% de alcance das gemas',c:52},xp:{n:'Mente curiosa',d:'+8% de XP',c:91},evd:{n:'Evasão',d:'+2% de chance de esquivar de ataques',c:98}};
 const KIT={ginger:{n:'Brasa',cost:0,w:'spark',desc:'Equilibrado. Começa com Faísca.'},grey:{n:'Cinza',cost:150,w:'orbit',hp:30,desc:'+30 de vida. Começa com Orbes.'},siamese:{n:'Siamês',cost:250,w:'spark',spd:1.15,desc:'+15% de velocidade. Começa com Faísca.'},tux:{n:'Smoking',cost:400,w:'pulse',pow:1.1,desc:'+10% de dano. Começa com Pulso.'},calico:{n:'Malhada',cost:600,w:'spark',w2:'orbit',desc:'Começa com Faísca e Orbes.'}};
@@ -1917,8 +1938,8 @@ function drawArena(cx,cy){drawBG(cx,cy,ARN.th);const A=ARN,x0=A.x0+cx,x1=A.x1+cx
  ctx.save();ctx.strokeStyle='#b05bff';ctx.shadowColor='#b05bff';ctx.shadowBlur=18;ctx.lineWidth=3;ctx.strokeRect(x0,y0,x1-x0,y1-y0);ctx.restore()}
 function flashFx(){if(flashT>0){ctx.fillStyle='rgba('+flashCol+','+Math.min(1,flashT/.6)*.28+')';ctx.fillRect(0,0,W,H);flashT-=.016;if(flashT<=0)flashCol='200,170,255'}}
 const AU={ctx:null,on:true,mv:.55,sv:.8,last:{},th:-1,step:0,nt:0,gc:0,gt:-9,fd:0,fdT:0};
-try{const a=JSON.parse(localStorage.getItem('brasa-audio'));if(a){AU.mv=a.m??.55;AU.sv=a.s??.8;AU.on=a.on!==false}}catch(e){}
-function auSave(){try{localStorage.setItem('brasa-audio',JSON.stringify({m:AU.mv,s:AU.sv,on:AU.on}))}catch(e){}}
+try{const a=JSON.parse(localStorage.getItem('brasa-audio'));if(a&&typeof a==='object'){AU.mv=typeof a.m==='number'?a.m:.55;AU.sv=typeof a.s==='number'?a.s:.8;AU.on=a.on!==false}}catch(e){try{localStorage.removeItem('brasa-audio')}catch(_){}}
+function auSave(){try{localStorage.setItem('brasa-audio',JSON.stringify({version:GAME_VERSION,m:AU.mv,s:AU.sv,on:AU.on}))}catch(e){}}
 function auVol(){if(!AU.ctx)return;if(AU.fd){AU.fd=0;AU.th=-1}AU.mg.gain.cancelScheduledValues(0);AU.mg.gain.value=AU.on?AU.mv*.7:0;AU.sg.gain.value=AU.on?AU.sv*.5:0}
 function auUI(){$('vMus').value=AU.mv*100;$('vSfx').value=AU.sv*100;$('bMute').textContent=AU.on?'Som: ligado':'Som: desligado';$('mute').textContent=AU.on?'♪':'✕'}
 function auInit(){if(AU.ctx){if(AU.ctx.state==='suspended'&&!document.hidden)AU.ctx.resume();return}
